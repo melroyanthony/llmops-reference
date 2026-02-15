@@ -1,0 +1,123 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: llm-service-alerts
+  namespace: llm-production
+  labels:
+    app: llm-service
+    role: alert-rules
+    prometheus: kube-prometheus
+spec:
+  groups:
+    - name: llm-service.latency
+      interval: 30s
+      rules:
+        - alert: LLMLatencyP99High
+          expr: |
+            histogram_quantile(0.99,
+              sum(rate(llm_request_duration_seconds_bucket{service="llm-service"}[5m])) by (le)
+            ) > 5
+          for: 5m
+          labels:
+            severity: warning
+            team: ml-platform
+          annotations:
+            summary: "LLM inference P99 latency exceeds 5 seconds"
+            description: >-
+              The 99th percentile latency for LLM inference requests has been
+              above 5 seconds for the last 5 minutes.
+              Current value: {{ $value | printf "%.2f" }}s.
+            runbook_url: "https://wiki.internal/runbooks/llm-high-latency"
+
+        - alert: LLMLatencyP99Critical
+          expr: |
+            histogram_quantile(0.99,
+              sum(rate(llm_request_duration_seconds_bucket{service="llm-service"}[5m])) by (le)
+            ) > 15
+          for: 2m
+          labels:
+            severity: critical
+            team: ml-platform
+          annotations:
+            summary: "LLM inference P99 latency exceeds 15 seconds"
+            description: >-
+              The 99th percentile latency for LLM inference requests has been
+              above 15 seconds for the last 2 minutes. Immediate investigation required.
+              Current value: {{ $value | printf "%.2f" }}s.
+            runbook_url: "https://wiki.internal/runbooks/llm-high-latency"
+
+    - name: llm-service.errors
+      interval: 30s
+      rules:
+        - alert: LLMErrorRateHigh
+          expr: |
+            (
+              sum(rate(llm_requests_total{service="llm-service", status=~"5.."}[5m]))
+              /
+              sum(rate(llm_requests_total{service="llm-service"}[5m]))
+            ) * 100 > 5
+          for: 3m
+          labels:
+            severity: warning
+            team: ml-platform
+          annotations:
+            summary: "LLM service error rate exceeds 5%"
+            description: >-
+              More than 5% of LLM inference requests are returning 5xx errors
+              over the last 5 minutes.
+              Current error rate: {{ $value | printf "%.2f" }}%.
+            runbook_url: "https://wiki.internal/runbooks/llm-error-rate"
+
+        - alert: LLMErrorRateCritical
+          expr: |
+            (
+              sum(rate(llm_requests_total{service="llm-service", status=~"5.."}[5m]))
+              /
+              sum(rate(llm_requests_total{service="llm-service"}[5m]))
+            ) * 100 > 20
+          for: 1m
+          labels:
+            severity: critical
+            team: ml-platform
+          annotations:
+            summary: "LLM service error rate exceeds 20%"
+            description: >-
+              More than 20% of LLM inference requests are returning 5xx errors.
+              Immediate investigation required.
+              Current error rate: {{ $value | printf "%.2f" }}%.
+            runbook_url: "https://wiki.internal/runbooks/llm-error-rate"
+
+    - name: llm-service.tokens
+      interval: 60s
+      rules:
+        - alert: LLMTokenUsageSpike
+          expr: |
+            sum(rate(llm_tokens_total{service="llm-service"}[10m]))
+            > 2 * sum(rate(llm_tokens_total{service="llm-service"}[1h] offset 1h))
+          for: 10m
+          labels:
+            severity: warning
+            team: ml-platform
+          annotations:
+            summary: "LLM token usage spike detected"
+            description: >-
+              Token consumption over the last 10 minutes is more than 2x
+              the rate from the previous hour. This may indicate abuse,
+              a prompt injection attack, or an unexpected workload increase.
+              Current rate: {{ $value | printf "%.0f" }} tokens/s.
+            runbook_url: "https://wiki.internal/runbooks/llm-token-spike"
+
+        - alert: LLMTokenBudgetExhausted
+          expr: |
+            sum(increase(llm_tokens_total{service="llm-service"}[24h])) > 10000000
+          for: 5m
+          labels:
+            severity: critical
+            team: ml-platform
+          annotations:
+            summary: "Daily token budget exceeded (10M tokens)"
+            description: >-
+              Total token consumption in the last 24 hours has exceeded
+              the 10 million token budget. Consider rate-limiting or
+              scaling down non-essential traffic.
+            runbook_url: "https://wiki.internal/runbooks/llm-token-budget"

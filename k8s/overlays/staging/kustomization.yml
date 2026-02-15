@@ -1,0 +1,50 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: llm-staging
+
+namePrefix: staging-
+
+resources:
+  - ../../base
+
+patches:
+  - target:
+      kind: Deployment
+      name: llm-service
+    patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: llm-service
+      spec:
+        replicas: 1
+        template:
+          spec:
+            containers:
+              - name: llm-service
+                resources:
+                  requests:
+                    cpu: "250m"
+                    memory: "512Mi"
+                  limits:
+                    cpu: "1"
+                    memory: "2Gi"
+
+  - target:
+      kind: ConfigMap
+      name: llm-config
+    patch: |
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: llm-config
+      data:
+        LOG_LEVEL: "debug"
+        WORKERS: "2"
+        MAX_BATCH_SIZE: "4"
+
+images:
+  - name: llm-service
+    newName: 123456789012.dkr.ecr.us-west-2.amazonaws.com/llm-service
+    newTag: latest

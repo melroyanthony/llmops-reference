@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: llm-config
+  labels:
+    app: llm-service
+    app.kubernetes.io/name: llm-service
+data:
+  MODEL_NAME: "meta-llama/Llama-3.1-8B-Instruct"
+  TEMPERATURE: "0.7"
+  MAX_TOKENS: "2048"
+  TOP_P: "0.95"
+  LOG_LEVEL: "info"
+  WORKERS: "4"
+  REQUEST_TIMEOUT: "120"
+  MAX_BATCH_SIZE: "8"
