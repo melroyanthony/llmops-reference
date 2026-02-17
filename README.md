@@ -6,52 +6,14 @@ This repository demonstrates end-to-end production deployment patterns for large
 
 ## Architecture
 
-```
-                        +------------------+
-                        |   Source Code    |
-                        |   (GitHub)       |
-                        +--------+---------+
-                                 |
-                          push / PR
-                                 |
-                        +--------v---------+
-                        |  GitHub Actions  |
-                        |  CI Pipeline     |
-                        |  (lint, test,    |
-                        |   build, push)   |
-                        +--------+---------+
-                                 |
-                    +------------+------------+
-                    |                         |
-           +--------v---------+     +--------v---------+
-           |  ECR (Docker     |     |  S3 (Model       |
-           |  Image Registry) |     |  Artifacts)      |
-           +--------+---------+     +------------------+
-                    |
-                    |  image updated
-                    |
-           +--------v---------+
-           |    ArgoCD        |
-           |    (GitOps       |
-           |     Sync)        |
-           +--------+---------+
-                    |
-                    |  deploy
-                    |
-           +--------v---------+
-           |   AWS EKS        |
-           |   Cluster        |
-           |  (staging /      |
-           |   production)    |
-           +--------+---------+
-                    |
-                    |  metrics
-                    |
-           +--------v---------+
-           |   Monitoring     |
-           |   (Prometheus +  |
-           |    Grafana)      |
-           +------------------+
+```mermaid
+flowchart TD
+    SRC["Source Code\n(GitHub)"] -->|push / PR| CI["GitHub Actions CI\n(lint, test, build, push)"]
+    CI -->|build + push| ECR["ECR\n(Docker Image Registry)"]
+    CI -->|upload| S3["S3\n(Model Artifacts)"]
+    ECR -->|image updated| ARGO["ArgoCD\n(GitOps Sync)"]
+    ARGO -->|deploy| EKS["AWS EKS Cluster\n(staging / production)"]
+    EKS -->|metrics| MON["Monitoring\n(Prometheus + Grafana)"]
 ```
 
 ## Components
